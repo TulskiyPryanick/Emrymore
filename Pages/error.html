@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ошибка — ChatApp</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131a;
+      --border: #1e1e2e;
+      --accent: #7c6aff;
+      --accent-glow: rgba(124, 106, 255, 0.3);
+      --error: #ff4a6e;
+      --error-glow: rgba(255, 74, 110, 0.2);
+      --text: #e8e8f0;
+      --muted: #5a5a7a;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,74,110,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,74,110,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    .glow-orb {
+      position: fixed;
+      width: 500px;
+      height: 500px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,74,110,0.08) 0%, transparent 70%);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      animation: pulse 4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.6; transform: translate(-50%, -50%) scale(1); }
+      50% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+    }
+
+    .card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid rgba(255,74,110,0.3);
+      border-radius: 16px;
+      padding: 48px 44px;
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+      animation: cardIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      opacity: 0;
+      transform: scale(0.95);
+    }
+
+    @keyframes cardIn {
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .error-icon {
+      font-size: 48px;
+      margin-bottom: 20px;
+      display: block;
+      animation: shake 0.5s ease 0.3s both;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    .error-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--error);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    h1 { font-size: 24px; font-weight: 800; margin-bottom: 12px; }
+
+    .message {
+      font-size: 14px;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1.6;
+      margin-bottom: 36px;
+    }
+
+    /* Показывает кастомное сообщение если оно передано через URL-параметр */
+    .error-detail {
+      background: rgba(255,74,110,0.08);
+      border: 1px solid rgba(255,74,110,0.2);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 13px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--error);
+      margin-bottom: 28px;
+      text-align: left;
+    }
+
+    .btn {
+      display: inline-block;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 28px;
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+      margin: 4px;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn.primary {
+      background: var(--error);
+      border-color: var(--error);
+      color: #fff;
+    }
+
+    .btn.primary:hover {
+      box-shadow: 0 6px 20px var(--error-glow);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="glow-orb"></div>
+  <div class="card">
+    <span class="error-icon">⚠️</span>
+    <div class="error-code">AUTH_ERROR</div>
+    <h1>Ошибка входа</h1>
+
+    <div class="error-detail" id="errorDetail">
+      Неверный логин или пароль
+    </div>
+
+    <p class="message">Проверьте введённые данные<br>и попробуйте снова</p>
+
+    <div>
+      <a href="/login/" class="btn primary">Попробовать снова</a>
+      <a href="/register/" class="btn">Регистрация</a>
+    </div>
+  </div>
+
+  <script>
+    // Показываем кастомное сообщение из URL если есть: /error/?msg=текст
+    const params = new URLSearchParams(window.location.search);
+    const msg = params.get('msg');
+    if (msg) {
+      document.getElementById('errorDetail').textContent = msg;
+    }
+  </script>
+</body>
+</html>

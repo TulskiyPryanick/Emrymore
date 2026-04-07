@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Чат — ChatApp</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:           #080810;
+      --surface:      #0f0f1a;
+      --surface2:     #0c0c16;
+      --surface3:     #161625;
+      --border:       #1c1c30;
+      --border2:      #252540;
+      --accent:       #6c5ce7;
+      --accent-dim:   rgba(108, 92, 231, 0.15);
+      --accent-glow:  rgba(108, 92, 231, 0.25);
+      --accent2:      #00cec9;
+      --accent2-dim:  rgba(0, 206, 201, 0.1);
+      --text:         #dde1f0;
+      --text2:        #9899b8;
+      --muted:        #4a4a6a;
+      --own-bubble:   #16142a;
+      --own-border:   rgba(108,92,231,0.3);
+      --other-bubble: #0f0f1e;
+      --other-border: #1c1c30;
+      --danger:       #e17055;
+      --sidebar-w:    260px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Onest', sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      /* Тонкая зернистость для глубины */
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    }
+
+    /* ── ШАПКА ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      height: 54px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      position: relative;
+      z-index: 100;
+    }
+
+    header::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.4;
+    }
+
+    .logo {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-dot {
+      width: 7px; height: 7px;
+      background: var(--accent2);
+      border-radius: 50%;
+      box-shadow: 0 0 10px var(--accent2);
+      animation: pulse 2.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    .header-right { display: flex; align-items: center; gap: 8px; }
+
+    .username-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 4px 10px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+    }
+
+    .username-tag span { color: var(--accent2); }
+
+    /* Иконки-кнопки в шапке */
+    .icon-btn {
+      width: 32px; height: 32px;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-size: 15px;
+      text-decoration: none;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    /* ── ОСНОВНОЙ LAYOUT ── */
+    .layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ── САЙДБАР ── */
+    .sidebar {
+      width: var(--sidebar-w);
+      min-width: 180px;
+      max-width: 420px;
+      background: var(--surface2);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      position: relative;
+      transition: width 0s; /* отключаем transition при ресайзе */
+    }
+
+    .sidebar-header {
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sidebar-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    /* Кнопка поиска в сайдбаре */
+    .search-toggle {
+      width: 26px; height: 26px;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.15s;
+    }
+
+    .search-toggle:hover { color: var(--accent2); border-color: var(--border); }
+    .search-toggle.active { color: var(--accent2); border-color: var(--accent2); background: var(--accent2-dim); }
+
+    /* Поле поиска — скрыто по умолчанию */
+    .search-box {
+      display: none;
+      position: relative;
+    }
+
+    .search-box.visible { display: block; }
+
+    .search-input {
+      width: 100%;
+      background: var(--surface3);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      padding: 7px 12px 7px 32px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .search-input:focus { border-color: var(--accent2); }
+    .search-input::placeholder { color: var(--muted); }
+
+    .search-icon {
+      position: absolute;
+      left: 10px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    /* Список контактов */
+    .contact-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+    }
+
+    .contact-list::-webkit-scrollbar { width: 3px; }
+    .contact-list::-webkit-scrollbar-track { background: transparent; }
+    .contact-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+    .contact-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+      border: 1px solid transparent;
+    }
+
+    .contact-item:hover { background: var(--surface3); border-color: var(--border); }
+
+    .contact-item.active {
+      background: var(--accent-dim);
+      border-color: var(--own-border);
+    }
+
+    .avatar {
+      width: 34px; height: 34px;
+      border-radius: 10px;
+      background: var(--surface3);
+      border: 1px solid var(--border2);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      flex-shrink: 0;
+      text-transform: uppercase;
+    }
+
+    .contact-item.active .avatar {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+    }
+
+    .contact-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text2);
+      font-family: 'JetBrains Mono', monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .contact-item.active .contact-name { color: var(--text); }
+
+    .contacts-empty {
+      padding: 32px 16px;
+      font-size: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--muted);
+      text-align: center;
+      line-height: 2;
+    }
+
+    /* ── КНОПКА ДОБАВИТЬ КОНТАКТ ── */
+    .sidebar-footer {
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      flex-shrink: 0;
+    }
+
+    .add-contact-btn {
+      width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--accent-dim);
+      border: 1px solid var(--own-border);
+      border-radius: 10px;
+      color: var(--accent);
+      cursor: pointer;
+      font-size: 20px;
+      font-weight: 300;
+      transition: all 0.15s;
+      line-height: 1;
+    }
+
+    .add-contact-btn:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      transform: scale(1.08);
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    .add-contact-btn:active { transform: scale(0.95); }
+
+    /* ── МОДАЛ ДОБАВЛЕНИЯ КОНТАКТА ── */
+    .add-modal-input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      margin-bottom: 8px;
+    }
+
+    .add-modal-input:focus {
+      border-color: var(--accent2);
+      box-shadow: 0 0 0 3px rgba(0,206,201,0.1);
+    }
+
+    .add-modal-input::placeholder { color: var(--muted); }
+
+    .add-modal-hint {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 20px;
+      line-height: 1.6;
+    }
+
+    .add-modal-submit {
+      width: 100%;
+      padding: 10px;
+      background: var(--accent2);
+      border: none;
+      border-radius: 8px;
+      color: #080810;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .add-modal-submit:hover {
+      opacity: 0.85;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(0,206,201,0.25);
+    }
+
+    .add-modal-submit:active { transform: translateY(0); }
+
+    .add-modal-msg {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      text-align: center;
+      margin-top: 12px;
+      min-height: 16px;
+      transition: color 0.2s;
+    }
+
+    .add-modal-msg.success { color: var(--accent2); }
+    .add-modal-msg.error   { color: var(--danger); }
+
+    /* ── РЕСАЙЗЕР — полоска между сайдбаром и чатом ── */
+    .resizer {
+      width: 4px;
+      cursor: col-resize;
+      background: transparent;
+      flex-shrink: 0;
+      position: relative;
+      transition: background 0.15s;
+      z-index: 10;
+    }
+
+    .resizer:hover, .resizer.dragging {
+      background: var(--accent);
+    }
+
+    .resizer::after {
+      content: '';
+      position: absolute;
+      top: 0; bottom: 0;
+      left: -4px; right: -4px; /* расширяем зону клика */
+    }
+
+    /* ── ОБЛАСТЬ ЧАТА ── */
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 300px;
+    }
+
+    /* Экран "чат не выбран" */
+    .no-chat {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .no-chat-glyph {
+      font-size: 48px;
+      opacity: 0.15;
+      filter: grayscale(1);
+    }
+
+    .no-chat-text {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Шапка чата */
+    .chat-header {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      background: var(--surface);
+    }
+
+    .chat-header-left { display: flex; align-items: center; gap: 12px; }
+
+    .chat-avatar {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      background: var(--accent-dim);
+      border: 1px solid var(--own-border);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    .chat-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .online-dot {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: var(--accent2);
+    }
+
+    .online-dot::before {
+      content: '';
+      width: 5px; height: 5px;
+      background: var(--accent2);
+      border-radius: 50%;
+      box-shadow: 0 0 6px var(--accent2);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    /* ── СООБЩЕНИЯ ── */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      scroll-behavior: smooth;
+    }
+
+    .messages::-webkit-scrollbar { width: 3px; }
+    .messages::-webkit-scrollbar-track { background: transparent; }
+    .messages::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+    .msg-group {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      margin-bottom: 10px;
+      animation: msgIn 0.2s ease forwards;
+    }
+
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-group.other { align-items: flex-end; }
+
+    .msg-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 4px;
+      margin-bottom: 3px;
+    }
+
+    .msg-author {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+    }
+
+    .msg-group.other .msg-author { color: var(--text2); }
+
+    .msg-time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      color: var(--muted);
+    }
+
+    .bubble {
+      max-width: 62%;
+      padding: 9px 13px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.55;
+      background: var(--own-bubble);
+      border: 1px solid var(--own-border);
+      word-break: break-word;
+      color: var(--text);
+    }
+
+    .msg-group.other .bubble {
+      background: var(--other-bubble);
+      border-color: var(--other-border);
+    }
+
+    /* ── ПОЛЕ ВВОДА ── */
+    .input-area {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+      background: var(--surface);
+    }
+
+    .input-wrap {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+      padding: 8px 12px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .input-wrap:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .msg-input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: 'Onest', sans-serif;
+      font-size: 13px;
+      resize: none;
+      max-height: 120px;
+      line-height: 1.5;
+    }
+
+    .msg-input::placeholder { color: var(--muted); }
+
+    .send-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      width: 32px; height: 32px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      font-size: 14px;
+    }
+
+    .send-btn:hover { background: #7d6ef0; transform: scale(1.06); }
+    .send-btn:active { transform: scale(0.94); }
+
+    .hint {
+      font-size: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--muted);
+      margin-top: 6px;
+      padding-left: 2px;
+    }
+
+    /* ── МОДАЛ НАСТРОЕК ── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .modal-overlay.visible {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 16px;
+      width: 360px;
+      padding: 28px;
+      transform: scale(0.95) translateY(8px);
+      transition: transform 0.2s;
+      position: relative;
+    }
+
+    .modal-overlay.visible .modal {
+      transform: scale(1) translateY(0);
+    }
+
+    .modal-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 16px; right: 16px;
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.15s;
+    }
+
+    .modal-close:hover { border-color: var(--danger); color: var(--danger); }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .setting-row:last-child { border-bottom: none; }
+
+    .setting-label {
+      font-size: 13px;
+      color: var(--text2);
+    }
+
+    .setting-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--accent2);
+      background: var(--accent2-dim);
+      border: 1px solid rgba(0,206,201,0.2);
+      border-radius: 6px;
+      padding: 3px 10px;
+    }
+
+    .modal-logout {
+      width: 100%;
+      margin-top: 20px;
+      padding: 10px;
+      background: transparent;
+      border: 1px solid rgba(225,112,85,0.3);
+      border-radius: 8px;
+      color: var(--danger);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 1px;
+    }
+
+    .modal-logout:hover { background: rgba(225,112,85,0.1); border-color: var(--danger); }
+  </style>
+</head>
+<body>
+
+  <!-- ШАПКА -->
+  <header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      ChatApp
+    </div>
+    <div class="header-right">
+      <span class="username-tag">@ <span>{{ username }}</span></span>
+      <!-- Кнопка настроек — открывает модальное окно -->
+      <button class="icon-btn" id="settingsBtn" title="Настройки">⚙</button>
+    </div>
+  </header>
+
+  <div class="layout">
+
+    <!-- САЙДБАР -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-top">
+          <span class="sidebar-label">Контакты</span>
+          <!-- Кнопка поиска — показывает/скрывает поле ввода -->
+          <button class="search-toggle" id="searchToggle" title="Поиск">🔍</button>
+        </div>
+        <!-- Поле поиска — скрыто пока не нажата кнопка -->
+        <div class="search-box" id="searchBox">
+          <span class="search-icon">🔍</span>
+          <input
+            class="search-input"
+            id="searchInput"
+            type="text"
+            placeholder="Поиск контакта..."
+          >
+        </div>
+      </div>
+      <div class="contact-list" id="contactList"></div>
+      <!-- Кнопка в правом нижнем углу сайдбара -->
+      <div class="sidebar-footer">
+        <button class="add-contact-btn" id="addContactBtn" title="Добавить контакт">+</button>
+      </div>
+    </aside>
+
+    <!-- РЕСАЙЗЕР — тащи чтобы изменить ширину сайдбара -->
+    <div class="resizer" id="resizer"></div>
+
+    <!-- ОБЛАСТЬ ЧАТА -->
+    <div class="chat-area">
+
+      <!-- Экран "чат не выбран" -->
+      <div class="no-chat" id="noChat">
+        <div class="no-chat-glyph">💬</div>
+        <div class="no-chat-text">// выберите чат</div>
+      </div>
+
+      <!-- Шапка чата -->
+      <div class="chat-header hidden" id="chatHeader">
+        <div class="chat-header-left">
+          <div class="chat-avatar" id="chatAvatar"></div>
+          <div>
+            <div class="chat-title" id="chatTitle"></div>
+            <div class="online-dot">онлайн</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Сообщения -->
+      <div class="messages hidden" id="messages"></div>
+
+      <!-- Поле ввода -->
+      <div class="input-area hidden" id="inputArea">
+        <div class="input-wrap">
+          <textarea
+            class="msg-input"
+            id="msgInput"
+            placeholder="Написать сообщение..."
+            rows="1"
+          ></textarea>
+          <button class="send-btn" id="sendBtn">➤</button>
+        </div>
+        <p class="hint">Enter — отправить · Shift+Enter — перенос строки</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО ДОБАВЛЕНИЯ КОНТАКТА -->
+  <div class="modal-overlay" id="addModalOverlay">
+    <div class="modal">
+      <div class="modal-title">// добавить контакт</div>
+      <button class="modal-close" id="addModalClose">✕</button>
+
+      <p class="add-modal-hint">
+        Введите ID пользователя.<br>
+        ID можно узнать у собеседника напрямую.
+      </p>
+
+      <input
+        class="add-modal-input"
+        id="addContactInput"
+        type="text"
+        placeholder="user_id..."
+      >
+
+      <button class="add-modal-submit" id="addContactSubmit">
+        Добавить контакт
+      </button>
+
+      <div class="add-modal-msg" id="addModalMsg"></div>
+    </div>
+  </div>
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <div class="modal-title">// настройки</div>
+      <button class="modal-close" id="modalClose">✕</button>
+
+      <div class="setting-row">
+        <span class="setting-label">Пользователь</span>
+        <span class="setting-value">{{ username }}</span>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Ваш ID</span>
+        <span class="setting-value">{{ userid }}</span>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Тема</span>
+        <span class="setting-value">тёмная</span>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Обновление чата</span>
+        <span class="setting-value">каждые 3с</span>
+      </div>
+
+      <button class="modal-logout" onclick="location.href='/logout/'">⏻ &nbsp;Выйти из аккаунта</button>
+    </div>
+  </div>
+
+  <script>
+    const CURRENT_USER = "{{ username }}"
+
+    const messagesEl  = document.getElementById("messages")
+    const inputEl     = document.getElementById("msgInput")
+    const sendBtn     = document.getElementById("sendBtn")
+    const contactList = document.getElementById("contactList")
+    const noChat      = document.getElementById("noChat")
+    const chatHeader  = document.getElementById("chatHeader")
+    const chatTitle   = document.getElementById("chatTitle")
+    const chatAvatar  = document.getElementById("chatAvatar")
+    const inputArea   = document.getElementById("inputArea")
+
+    let currentReceiverId = null
+    let pollInterval      = null
+    let loadedMessages    = []   // кэш уже отрисованных сообщений
+
+
+    // ─────────────────────────────────────────
+    // ПОКАЗАТЬ / СКРЫТЬ ЭКРАНЫ
+    // ─────────────────────────────────────────
+
+    function showNoChat() {
+      noChat.classList.remove("hidden")
+      chatHeader.classList.add("hidden")
+      messagesEl.classList.add("hidden")
+      inputArea.classList.add("hidden")
+    }
+
+    function showChat(username) {
+      noChat.classList.add("hidden")
+      chatHeader.classList.remove("hidden")
+      messagesEl.classList.remove("hidden")
+      inputArea.classList.remove("hidden")
+      chatTitle.textContent  = username
+      // Первая буква имени в аватарке
+      chatAvatar.textContent = username.charAt(0)
+      // Сбрасываем кэш при смене чата
+      loadedMessages = []
+      messagesEl.innerHTML = ""
+    }
+
+
+    // ─────────────────────────────────────────
+    // КОНТАКТЫ
+    // ─────────────────────────────────────────
+
+    async function loadContacts() {
+      const response = await fetch("/contacts/")
+      const contacts = await response.json()
+
+      contactList.innerHTML = ""
+
+      if (contacts.length === 0) {
+        contactList.innerHTML = `<div class="contacts-empty">// контактов нет</div>`
+        return
+      }
+
+      contacts.forEach(contact => {
+        const item   = document.createElement("div")
+        const avatar = document.createElement("div")
+        const name   = document.createElement("div")
+
+        item.className   = "contact-item"
+        avatar.className = "avatar"
+        name.className   = "contact-name"
+
+        avatar.textContent = contact.username.charAt(0)
+        name.textContent   = contact.username
+        item.dataset.id    = contact.id
+
+        item.appendChild(avatar)
+        item.appendChild(name)
+
+        item.addEventListener("click", () => {
+          document.querySelectorAll(".contact-item").forEach(el => el.classList.remove("active"))
+          item.classList.add("active")
+
+          currentReceiverId = contact.id
+          showChat(contact.username)
+
+          if (pollInterval) clearInterval(pollInterval)
+          loadMessages()
+          pollInterval = setInterval(loadMessages, 3000)
+        })
+
+        contactList.appendChild(item)
+      })
+    }
+
+
+    // ─────────────────────────────────────────
+    // СООБЩЕНИЯ
+    // ─────────────────────────────────────────
+
+    function renderMessage(username, text, time, animate = true) {
+      const group  = document.createElement("div")
+      const meta   = document.createElement("div")
+      const author = document.createElement("div")
+      const stamp  = document.createElement("div")
+      const bubble = document.createElement("div")
+
+      group.className  = "msg-group"
+      meta.className   = "msg-meta"
+      author.className = "msg-author"
+      stamp.className  = "msg-time"
+      bubble.className = "bubble"
+
+      if (!animate) group.style.animation = "none"
+
+      if (username === CURRENT_USER) {
+        author.textContent = "вы"
+      } else {
+        group.classList.add("other")
+        author.textContent = username
+      }
+
+      stamp.textContent  = time.slice(11, 16)
+      bubble.textContent = text
+
+      meta.appendChild(author)
+      meta.appendChild(stamp)
+      group.appendChild(meta)
+      group.appendChild(bubble)
+      messagesEl.appendChild(group)
+    }
+
+    async function loadMessages() {
+      if (!currentReceiverId) return
+
+      const wasAtBottom = messagesEl.scrollTop + messagesEl.clientHeight >= messagesEl.scrollHeight - 20
+
+      const response = await fetch(`/messages/${currentReceiverId}`)
+      const data     = await response.json()
+
+      // Определяем ключ для сравнения сообщений
+      const key = msg => `${msg.username}|${msg.time}|${msg.text}`
+
+      if (loadedMessages.length === 0) {
+        // Первая загрузка — рисуем всё без анимации
+        data.forEach(msg => renderMessage(msg.username, msg.text, msg.time, false))
+        loadedMessages = data
+      } else {
+        // Последующие поллинги — добавляем только новые сообщения
+        const existingKeys = new Set(loadedMessages.map(key))
+        const newMessages  = data.filter(msg => !existingKeys.has(key(msg)))
+        newMessages.forEach(msg => renderMessage(msg.username, msg.text, msg.time, true))
+        if (newMessages.length > 0) loadedMessages = data
+      }
+
+      if (wasAtBottom) messagesEl.scrollTop = messagesEl.scrollHeight
+    }
+
+    async function sendMessage() {
+      if (!currentReceiverId) return
+      const text = inputEl.value.trim()
+      if (text === "") return
+
+      inputEl.value        = ""
+      inputEl.style.height = "auto"
+
+      await fetch(`/messages/${currentReceiverId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text })
+      })
+
+      // Загружаем с сервера — время совпадёт и поллинг не задвоит
+      await loadMessages()
+    }
+
+
+    // ─────────────────────────────────────────
+    // ПОИСК КОНТАКТОВ
+    // ─────────────────────────────────────────
+
+    const searchToggle = document.getElementById("searchToggle")
+    const searchBox    = document.getElementById("searchBox")
+    const searchInput  = document.getElementById("searchInput")
+
+    searchToggle.addEventListener("click", () => {
+      const isVisible = searchBox.classList.toggle("visible")
+      searchToggle.classList.toggle("active", isVisible)
+      if (isVisible) {
+        searchInput.focus()
+      } else {
+        searchInput.value = ""
+        filterContacts("")  // сбрасываем фильтр
+      }
+    })
+
+    searchInput.addEventListener("input", () => {
+      filterContacts(searchInput.value.trim().toLowerCase())
+    })
+
+    function filterContacts(query) {
+      // Проходим по всем контактам и скрываем те что не совпадают
+      document.querySelectorAll(".contact-item").forEach(item => {
+        const name = item.querySelector(".contact-name").textContent.toLowerCase()
+        item.style.display = name.includes(query) ? "" : "none"
+      })
+    }
+
+
+    // ─────────────────────────────────────────
+    // НАСТРОЙКИ — модальное окно
+    // ─────────────────────────────────────────
+
+    const settingsBtn   = document.getElementById("settingsBtn")
+    const modalOverlay  = document.getElementById("modalOverlay")
+    const modalClose    = document.getElementById("modalClose")
+
+    settingsBtn.addEventListener("click", () => {
+      modalOverlay.classList.add("visible")
+    })
+
+    modalClose.addEventListener("click", () => {
+      modalOverlay.classList.remove("visible")
+    })
+
+    // Клик по тёмному фону — закрыть модал
+    modalOverlay.addEventListener("click", (e) => {
+      if (e.target === modalOverlay) modalOverlay.classList.remove("visible")
+    })
+
+
+    // ─────────────────────────────────────────
+    // ДОБАВЛЕНИЕ КОНТАКТА
+    // ─────────────────────────────────────────
+
+    const addContactBtn    = document.getElementById("addContactBtn")
+    const addModalOverlay  = document.getElementById("addModalOverlay")
+    const addModalClose    = document.getElementById("addModalClose")
+    const addContactInput  = document.getElementById("addContactInput")
+    const addContactSubmit = document.getElementById("addContactSubmit")
+    const addModalMsg      = document.getElementById("addModalMsg")
+
+    // Открыть модал
+    addContactBtn.addEventListener("click", () => {
+      addModalOverlay.classList.add("visible")
+      addContactInput.focus()
+      addModalMsg.textContent = ""
+      addModalMsg.className   = "add-modal-msg"
+    })
+
+    // Закрыть модал
+    addModalClose.addEventListener("click", () => {
+      addModalOverlay.classList.remove("visible")
+    })
+
+    addModalOverlay.addEventListener("click", (e) => {
+      if (e.target === addModalOverlay) addModalOverlay.classList.remove("visible")
+    })
+
+    // Отправить запрос на добавление
+    addContactSubmit.addEventListener("click", async () => {
+      const contactId = addContactInput.value.trim()
+      if (!contactId) return
+
+      addContactSubmit.disabled   = true
+      addContactSubmit.textContent = "Добавляю..."
+
+      // POST запрос на роут который ты добавишь в main.py
+      const response = await fetch("/contacts/add/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contact_id: contactId })
+      })
+
+      const data = await response.json()
+
+      if (data.ok) {
+        addModalMsg.textContent = "✓ Контакт добавлен"
+        addModalMsg.className   = "add-modal-msg success"
+        addContactInput.value   = ""
+        // Обновляем список контактов в сайдбаре
+        loadContacts()
+        // Закрываем модал через секунду
+        setTimeout(() => addModalOverlay.classList.remove("visible"), 1000)
+      } else {
+        addModalMsg.textContent = "✗ " + (data.error || "Пользователь не найден")
+        addModalMsg.className   = "add-modal-msg error"
+      }
+
+      addContactSubmit.disabled    = false
+      addContactSubmit.textContent = "Добавить контакт"
+    })
+
+    // Enter в поле — сабмит
+    addContactInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") addContactSubmit.click()
+    })
+    // ─────────────────────────────────────────
+
+    const sidebar = document.getElementById("sidebar")
+    const resizer = document.getElementById("resizer")
+
+    let isResizing = false
+
+    resizer.addEventListener("mousedown", (e) => {
+      isResizing = true
+      resizer.classList.add("dragging")
+      // Отключаем выделение текста пока тащим
+      document.body.style.userSelect = "none"
+    })
+
+    document.addEventListener("mousemove", (e) => {
+      if (!isResizing) return
+      // e.clientX — позиция мыши по горизонтали от левого края экрана
+      // Это и есть новая ширина сайдбара
+      const newWidth = e.clientX
+      // Ограничиваем min/max чтобы сайдбар не стал слишком маленьким или большим
+      if (newWidth >= 180 && newWidth <= 420) {
+        sidebar.style.width = newWidth + "px"
+      }
+    })
+
+    document.addEventListener("mouseup", () => {
+      if (!isResizing) return
+      isResizing = false
+      resizer.classList.remove("dragging")
+      document.body.style.userSelect = ""
+    })
+
+
+    // ─────────────────────────────────────────
+    // СОБЫТИЯ ВВОДА
+    // ─────────────────────────────────────────
+
+    sendBtn.addEventListener("click", () => sendMessage())
+
+    inputEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault()
+        sendMessage()
+      }
+    })
+
+    inputEl.addEventListener("input", () => {
+      inputEl.style.height = "auto"
+      inputEl.style.height = inputEl.scrollHeight + "px"
+    })
+
+
+    // ─────────────────────────────────────────
+    // ЗАПУСК
+    // ─────────────────────────────────────────
+
+    showNoChat()
+    loadContacts()
+  </script>
+
+</body>
+</html>
